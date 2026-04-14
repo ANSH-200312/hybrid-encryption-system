@@ -1,0 +1,277 @@
+{
+  "info": {
+    "name": "Hybrid Encryption System",
+    "description": "Complete test collection for AES+RSA Hybrid Image Encryption.\n\nSetup:\n1. Import this file into Postman\n2. Set base_url variable to http://localhost:5000\n3. Run 'Login Admin' first — token is auto-saved\n4. Run encrypt, then decrypt",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:5000" },
+    { "key": "token",    "value": "" },
+    { "key": "image_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/images/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Service healthy', () => {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().status).to.eql('ok');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Login - Admin",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"username\": \"admin\",\n    \"password\": \"Admin@1234\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Login successful', () => {",
+              "    pm.response.to.have.status(200);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.token).to.be.a('string');",
+              "    pm.expect(body.role).to.eql('admin');",
+              "    pm.collectionVariables.set('token', body.token);",
+              "    console.log('Admin token saved');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Login - Regular User",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"username\": \"user\",\n    \"password\": \"User@1234\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('User login successful', () => {",
+              "    pm.response.to.have.status(200);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.role).to.eql('user');",
+              "    console.log('Note: Run Login-Admin to restore admin token');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Login - Wrong Password (expect 401)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"username\": \"admin\",\n    \"password\": \"wrongpassword\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Rejects wrong password', () => {",
+              "    pm.response.to.have.status(401);",
+              "    pm.expect(pm.response.json().error).to.eql('Invalid credentials');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Get Current User (/me)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Returns current user', () => {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().username).to.be.a('string');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Encrypt Image",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "image",
+              "type": "file",
+              "src": "",
+              "description": "Select any .jpg or .png file from your computer"
+            }
+          ]
+        },
+        "url": "{{base_url}}/api/images/encrypt"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Image encrypted', () => {",
+              "    pm.response.to.have.status(200);",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.image_id).to.be.a('string');",
+              "    pm.collectionVariables.set('image_id', body.image_id);",
+              "    console.log('Image ID saved:', body.image_id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Check Image Status",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/images/status/{{image_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status returned', () => {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().image_id).to.eql(pm.collectionVariables.get('image_id'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Decrypt Image (Admin)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/images/decrypt/{{image_id}}",
+        "description": "Response is binary image. In Postman click 'Save Response' to download the file."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Decryption successful', () => {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment');",
+              "    console.log('File size:', pm.response.responseSize, 'bytes');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. List All Images (Admin)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/images/list"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('List returned', () => {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().count).to.be.at.least(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Decrypt as User (expect 403)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{base_url}}/api/images/decrypt/{{image_id}}",
+        "description": "First run 'Login - Regular User' to set a user token, then run this. Should get 403."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('User cannot decrypt (RBAC working)', () => {",
+              "    pm.response.to.have.status(403);",
+              "    pm.expect(pm.response.json().error).to.include('Admin');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. No Token (expect 401)",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/api/images/list"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Rejects missing token', () => {",
+              "    pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

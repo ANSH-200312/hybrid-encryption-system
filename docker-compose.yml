@@ -1,0 +1,66 @@
+version: '3.9'
+
+# ── Volumes ─────────────────────────────────────────────────────────────────
+volumes:
+  rsa_keys:        # Persists RSA key pair across restarts
+  encrypted_data:  # Persists encrypted images across restarts
+
+# ── Network ──────────────────────────────────────────────────────────────────
+networks:
+  enc_net:
+    driver: bridge
+
+# ── Services ─────────────────────────────────────────────────────────────────
+services:
+
+  # ── Java RSA Key Service ───────────────────────────────────────────────────
+  java-service:
+    build:
+      context: ./java-service
+      dockerfile: Dockerfile
+    container_name: rsa-service
+    restart: unless-stopped
+    networks:
+      - enc_net
+    environment:
+      SERVICE_API_KEY: ${SERVICE_API_KEY}
+      RSA_KEYS_PATH: /tmp/rsa-keys
+    volumes:
+      - rsa_keys:/tmp/rsa-keys
+    expose:
+      - "8080"           # Internal only — not reachable from host
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/keys/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s  # Give JVM time to start
+
+  # ── Python AES Encryption Service ─────────────────────────────────────────
+  python-service:
+    build:
+      context: ./python-service
+      dockerfile: Dockerfile
+    container_name: aes-service
+    restart: unless-stopped
+    networks:
+      - enc_net
+    environment:
+      JWT_SECRET_KEY:   ${JWT_SECRET_KEY}
+      SERVICE_API_KEY:  ${SERVICE_API_KEY}
+      JAVA_SERVICE_URL: http://java-service:8080
+      UPLOAD_FOLDER:    /tmp/encrypted
+      FLASK_DEBUG:      "false"
+    volumes:
+      - encrypted_data:/tmp/encrypted
+    ports:
+      - "5000:5000"      # Exposed to host
+    depends_on:
+      java-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/images/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s

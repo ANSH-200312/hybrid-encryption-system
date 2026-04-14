@@ -1,0 +1,27 @@
+#!/bin/sh
+# Maven Wrapper script - downloads Maven automatically if not present
+set -e
+
+MAVEN_HOME="${MAVEN_HOME:-}"
+MVN_CMD=""
+
+# Try to find mvn on PATH first
+if command -v mvn > /dev/null 2>&1; then
+    MVN_CMD="mvn"
+fi
+
+# If mvn found on PATH, use it
+if [ -n "$MVN_CMD" ]; then
+    exec "$MVN_CMD" "$@"
+fi
+
+# Otherwise download via wrapper jar (standard Spring Initializr approach)
+SCRIPT_DIR=$(dirname "$(readlink -f "$0")" 2>/dev/null || dirname "$0")
+WRAPPER_JAR="$SCRIPT_DIR/.mvn/wrapper/maven-wrapper.jar"
+
+if [ -f "$WRAPPER_JAR" ]; then
+    exec java -jar "$WRAPPER_JAR" "$@"
+fi
+
+echo "ERROR: Maven not found. Please install Maven or add it to PATH." >&2
+exit 1

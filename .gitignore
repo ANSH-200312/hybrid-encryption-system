@@ -1,0 +1,30 @@
+# Secrets — NEVER commit
+.env
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+venv/
+.venv/
+
+# Java / Maven
+target/
+*.jar
+*.war
+*.class
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Docker override
+docker-compose.override.yml
+
+# Encrypted data / uploads
+/tmp/
+*.enc
